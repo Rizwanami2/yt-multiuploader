@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">YT MultiUploader</string>
+
+    <!-- Navigation -->
+    <string name="nav_queue">Queue</string>
+    <string name="nav_upload">Upload</string>
+    <string name="nav_channels">Channels</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Actions -->
+    <string name="action_add_channel">Add Channel</string>
+    <string name="action_reauth">Re-auth</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save">Save</string>
+    <string name="action_save_draft">Save Draft</string>
+    <string name="action_save_template">Save Template</string>
+    <string name="action_queue_upload">Add to Upload Queue</string>
+    <string name="action_pick_video">Select Video(s)</string>
+    <string name="action_pick_thumbnail">Pick Thumbnail</string>
+    <string name="action_extract_frame">Extract Frame</string>
+    <string name="action_pick_caption">Attach Caption (.srt/.vtt)</string>
+    <string name="action_clear_finished">Clear Finished</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_upload_anyway">Upload Anyway</string>
+    <string name="action_use_mobile_data">Use Mobile Data</string>
+    <string name="action_disable_battery_opt">Disable Battery Optimization</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_progress">Video Upload Progress</string>
+    <string name="notif_channel_progress_desc">Live resumable upload progress, speed, and ETA</string>
+    <string name="notif_channel_status">Upload Alerts &amp; Status</string>
+    <string name="notif_channel_status_desc">Completion, failure, and re-authentication alerts</string>
+    <string name="notif_upload_complete">Upload Complete</string>
+    <string name="notif_upload_failed">Upload failed: %1$s</string>
+    <string name="notif_reauth_title">Channel Re-Authentication Required</string>
+    <string name="notif_reauth_body">Authorization expired for %1$s. Open Channels to reconnect.</string>
+
+    <!-- Headings & Labels -->
+    <string name="quota_label">Daily API Quota</string>
+    <string name="quota_warning">Approaching daily YouTube API limit (videos.insert ≈ 1,600 units)</string>
+    <string name="shorts_thumb_notice">Vertical 9:16 video detected (Shorts). Custom thumbnail behavior differs on YouTube Shorts.</string>
+    <string name="empty_queue_title">No uploads queued</string>
+    <string name="empty_queue_desc">Pick one or more videos in Upload, or share directly from your Gallery.</string>
+    <string name="empty_channels_title">No channels connected</string>
+    <string name="empty_channels_desc">Connect unlimited YouTube channels and Brand Accounts with Keystore-encrypted local tokens.</string>
+    <string name="empty_history_title">No upload history yet</string>
+    <string name="empty_history_desc">Completed uploads appear here with post-upload metadata editing.</string>
+    <string name="battery_opt_title">Background Reliability</string>
+    <string name="battery_opt_desc">Disable battery optimization so multi-GB resumable uploads survive screen lock on Android 13/14/15.</string>
+</resources>

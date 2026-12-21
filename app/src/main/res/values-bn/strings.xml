@@ -1,0 +1,57 @@
+<resources>
+    <string name="app_name">YT MultiUploader</string>
+
+    <!-- Navigation -->
+    <string name="nav_queue">কিউ</string>
+    <string name="nav_upload">আপলোড</string>
+    <string name="nav_channels">চ্যানেল</string>
+    <string name="nav_history">ইতিহাস</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Actions -->
+    <string name="action_add_channel">চ্যানেল যোগ করুন</string>
+    <string name="action_reauth">পুনরায় লগইন</string>
+    <string name="action_remove">মুছুন</string>
+    <string name="action_pause">বিরতি</string>
+    <string name="action_resume">চালু করুন</string>
+    <string name="action_retry">আবার চেষ্টা</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">ডিলিট</string>
+    <string name="action_save">সেভ করুন</string>
+    <string name="action_save_draft">ড্রাফট সেভ</string>
+    <string name="action_save_template">টেমপ্লেট সেভ</string>
+    <string name="action_queue_upload">কিউতে যুক্ত করুন</string>
+    <string name="action_pick_video">ভিডিও নির্বাচন করুন</string>
+    <string name="action_pick_thumbnail">থাম্বনেইল নির্বাচন</string>
+    <string name="action_extract_frame">ফ্রেম নিন</string>
+    <string name="action_pick_caption">ক্যাপশন (.srt/.vtt)</string>
+    <string name="action_clear_finished">শেষ হওয়া মুছুন</string>
+    <string name="action_refresh">রিফ্রেশ</string>
+    <string name="action_edit">এডিট</string>
+    <string name="action_upload_anyway">তবুও আপলোড করুন</string>
+    <string name="action_use_mobile_data">মোবাইল ডেটা ব্যবহার করুন</string>
+    <string name="action_disable_battery_opt">ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_progress">ভিডিও আপলোড অগ্রগতি</string>
+    <string name="notif_channel_progress_desc">রিজিউমেবল আপলোডের অগ্রগতি, গতি ও বাকি সময়</string>
+    <string name="notif_channel_status">আপলোড সতর্কতা ও অবস্থা</string>
+    <string name="notif_channel_status_desc">সম্পন্ন, ব্যর্থ ও রি-অথেন্টিকেশন সতর্কতা</string>
+    <string name="notif_upload_complete">আপলোড সম্পন্ন হয়েছে</string>
+    <string name="notif_upload_failed">আপলোড ব্যর্থ: %1$s</string>
+    <string name="notif_reauth_title">চ্যানেল পুনরায় সংযোগ প্রয়োজন</string>
+    <string name="notif_reauth_body">%1$s এর অনুমোদন মেয়াদ শেষ হয়েছে। চ্যানেল ট্যাবে গিয়ে আবার সংযুক্ত করুন।</string>
+
+    <!-- Headings & Labels -->
+    <string name="quota_label">দৈনিক API কোটা</string>
+    <string name="quota_warning">দৈনিক YouTube API সীমার কাছাকাছি (videos.insert ≈ ১,৬০০ ইউনিট)</string>
+    <string name="shorts_thumb_notice">উল্লম্ব ৯:১৬ ভিডিও (Shorts)। YouTube Shorts-এ কাস্টম থাম্বনেইল আচরণ ভিন্ন।</string>
+    <string name="empty_queue_title">কোনো আপলোড কিউতে নেই</string>
+    <string name="empty_queue_desc">আপলোড ট্যাব থেকে ভিডিও বেছে নিন অথবা গ্যালারি থেকে সরাসরি শেয়ার করুন।</string>
+    <string name="empty_channels_title">কোনো চ্যানেল যুক্ত নেই</string>
+    <string name="empty_channels_desc">কীস্টোর-এনক্রিপ্টেড লোকাল টোকেন সহ সীমাহীন চ্যানেল ও ব্র্যান্ড অ্যাকাউন্ট যুক্ত করুন।</string>
+    <string name="empty_history_title">এখনও কোনো ইতিহাস নেই</string>
+    <string name="empty_history_desc">সম্পন্ন আপলোড এখানে দেখাবে এবং পরে মেটাডেটা এডিট করা যাবে।</string>
+    <string name="battery_opt_title">ব্যাকগ্রাউন্ড নির্ভরযোগ্যতা</string>
+    <string name="battery_opt_desc">Android 13/14/15-এ বড় ভিডিও আপলোড নিরবচ্ছিন্ন রাখতে ব্যাটারি অপ্টিমাইজেশন বন্ধ করুন।</string>
+</resources>

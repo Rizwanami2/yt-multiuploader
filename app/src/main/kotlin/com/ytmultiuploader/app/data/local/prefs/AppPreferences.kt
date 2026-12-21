@@ -1,0 +1,131 @@
+package com.ytmultiuploader.app.data.local.prefs
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.ytmultiuploader.app.BuildConfig
+import com.ytmultiuploader.app.domain.model.AppLanguage
+import com.ytmultiuploader.app.domain.model.DarkThemeMode
+import com.ytmultiuploader.app.domain.model.PrivacyStatus
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.appDataStore by preferencesDataStore(name = "yt_multiuploader_prefs")
+
+data class UserSettings(
+    val defaultChannelId: String? = null,
+    val defaultPrivacy: PrivacyStatus = PrivacyStatus.PRIVATE,
+    val wifiOnlyDefault: Boolean = true,
+    val chunkSizeMb: Int = 8,
+    val darkThemeMode: DarkThemeMode = DarkThemeMode.SYSTEM,
+    val language: AppLanguage = AppLanguage.ENGLISH,
+    val dailyQuotaLimit: Int = 10_000,
+    val defaultRegionCode: String = "US",
+    val webClientId: String = BuildConfig.DEFAULT_WEB_CLIENT_ID,
+    val tokenExchangeEndpoint: String = BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT,
+    val dataSyncWindowDateKey: String = "",
+    val dataSyncAccumulatedMs: Long = 0L
+)
+
+@Singleton
+class AppPreferences @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
+    private object Keys {
+        val DEFAULT_CHANNEL_ID = stringPreferencesKey("default_channel_id")
+        val DEFAULT_PRIVACY = stringPreferencesKey("default_privacy")
+        val WIFI_ONLY_DEFAULT = booleanPreferencesKey("wifi_only_default")
+        val CHUNK_SIZE_MB = intPreferencesKey("chunk_size_mb")
+        val DARK_THEME_MODE = stringPreferencesKey("dark_theme_mode")
+        val LANGUAGE_TAG = stringPreferencesKey("language_tag")
+        val DAILY_QUOTA_LIMIT = intPreferencesKey("daily_quota_limit")
+        val DEFAULT_REGION_CODE = stringPreferencesKey("default_region_code")
+        val WEB_CLIENT_ID = stringPreferencesKey("web_client_id")
+        val TOKEN_EXCHANGE_ENDPOINT = stringPreferencesKey("token_exchange_endpoint")
+        val DATASYNC_WINDOW_DATE = stringPreferencesKey("datasync_window_date")
+        val DATASYNC_ACCUMULATED_MS = longPreferencesKey("datasync_accumulated_ms")
+    }
+
+    val settingsFlow: Flow<UserSettings> = context.appDataStore.data.map { prefs ->
+        UserSettings(
+            defaultChannelId = prefs[Keys.DEFAULT_CHANNEL_ID],
+            defaultPrivacy = PrivacyStatus.fromApi(prefs[Keys.DEFAULT_PRIVACY] ?: PrivacyStatus.PRIVATE.apiValue),
+            wifiOnlyDefault = prefs[Keys.WIFI_ONLY_DEFAULT] ?: true,
+            chunkSizeMb = (prefs[Keys.CHUNK_SIZE_MB] ?: 8).coerceIn(1, 32),
+            darkThemeMode = runCatching {
+                DarkThemeMode.valueOf(prefs[Keys.DARK_THEME_MODE] ?: DarkThemeMode.SYSTEM.name)
+            }.getOrDefault(DarkThemeMode.SYSTEM),
+            language = AppLanguage.fromTag(prefs[Keys.LANGUAGE_TAG]),
+            dailyQuotaLimit = (prefs[Keys.DAILY_QUOTA_LIMIT] ?: 10_000).coerceAtLeast(1_600),
+            defaultRegionCode = prefs[Keys.DEFAULT_REGION_CODE] ?: "US",
+            webClientId = prefs[Keys.WEB_CLIENT_ID]?.ifBlank { BuildConfig.DEFAULT_WEB_CLIENT_ID }
+                ?: BuildConfig.DEFAULT_WEB_CLIENT_ID,
+            tokenExchangeEndpoint = prefs[Keys.TOKEN_EXCHANGE_ENDPOINT]?.ifBlank { BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT }
+                ?: BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT,
+            dataSyncWindowDateKey = prefs[Keys.DATASYNC_WINDOW_DATE] ?: "",
+            dataSyncAccumulatedMs = prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L
+        )
+    }
+
+    suspend fun current(): UserSettings = settingsFlow.first()
+
+    suspend fun setDefaultChannelId(channelId: String?) {
+        context.appDataStore.edit { prefs ->
+            if (channelId.isNullOrBlank()) prefs.remove(Keys.DEFAULT_CHANNEL_ID)
+            else prefs[Keys.DEFAULT_CHANNEL_ID] = channelId
+        }
+    }
+
+    suspend fun setDefaultPrivacy(privacy: PrivacyStatus) {
+        context.appDataStore.edit { it[Keys.DEFAULT_PRIVACY] = privacy.apiValue }
+    }
+
+    suspend fun setWifiOnlyDefault(wifiOnly: Boolean) {
+        context.appDataStore.edit { it[Keys.WIFI_ONLY_DEFAULT] = wifiOnly }
+    }
+
+    suspend fun setChunkSizeMb(mb: Int) {
+        // Clamp to 1..32 MB (always a multiple of 1 MB = 4 * 256 KB).
+        context.appDataStore.edit { it[Keys.CHUNK_SIZE_MB] = mb.coerceIn(1, 32) }
+    }
+
+    suspend fun setDarkThemeMode(mode: DarkThemeMode) {
+        context.appDataStore.edit { it[Keys.DARK_THEME_MODE] = mode.name }
+    }
+
+    suspend fun setLanguage(language: AppLanguage) {
+        context.appDataStore.edit { it[Keys.LANGUAGE_TAG] = language.tag }
+    }
+
+    suspend fun setDailyQuotaLimit(limit: Int) {
+        context.appDataStore.edit { it[Keys.DAILY_QUOTA_LIMIT] = limit.coerceAtLeast(1_600) }
+    }
+
+    suspend fun setDefaultRegionCode(regionCode: String) {
+        context.appDataStore.edit { it[Keys.DEFAULT_REGION_CODE] = regionCode.uppercase().take(2) }
+    }
+
+    suspend fun setOfflineProxyConfig(webClientId: String, endpoint: String) {
+        context.appDataStore.edit { prefs ->
+            prefs[Keys.WEB_CLIENT_ID] = webClientId.trim()
+            prefs[Keys.TOKEN_EXCHANGE_ENDPOINT] = endpoint.trim()
+        }
+    }
+
+    suspend fun recordDataSyncDuration(dateKeyUtc: String, elapsedDeltaMs: Long) {
+        context.appDataStore.edit { prefs ->
+            val currentKey = prefs[Keys.DATASYNC_WINDOW_DATE] ?: ""
+            val base = if (currentKey == dateKeyUtc) prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L else 0L
+            prefs[Keys.DATASYNC_WINDOW_DATE] = dateKeyUtc
+            prefs[Keys.DATASYNC_ACCUMULATED_MS] = base + elapsedDeltaMs.coerceAtLeast(0L)
+        }
+    }
+}

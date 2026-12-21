@@ -1,0 +1,26 @@
+# Gradle / Android build outputs
+*.iml
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local IDE / machine configs
+local.properties
+.idea/
+.DS_Store
+Thumbs.db
+
+# Signing & Secrets (NEVER commit keystores or credentials!)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+signing/
+google-services.json

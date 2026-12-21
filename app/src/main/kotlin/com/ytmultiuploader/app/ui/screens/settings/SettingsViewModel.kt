@@ -1,5 +1,6 @@
 package com.ytmultiuploader.app.ui.screens.settings
 
+import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
@@ -8,6 +9,9 @@ import com.ytmultiuploader.app.data.local.prefs.AppPreferences
 import com.ytmultiuploader.app.data.local.prefs.UserSettings
 import com.ytmultiuploader.app.data.repository.ChannelRepository
 import com.ytmultiuploader.app.data.repository.QuotaRepository
+import com.ytmultiuploader.app.data.update.AppUpdateManager
+import com.ytmultiuploader.app.data.update.AppUpdateState
+import com.ytmultiuploader.app.data.update.AvailableAppUpdate
 import com.ytmultiuploader.app.domain.model.AppLanguage
 import com.ytmultiuploader.app.domain.model.ChannelInfo
 import com.ytmultiuploader.app.domain.model.DarkThemeMode
@@ -24,23 +28,39 @@ import javax.inject.Inject
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val channels: List<ChannelInfo> = emptyList(),
-    val quota: QuotaSnapshot = QuotaSnapshot("", 0, 10_000, 0)
+    val quota: QuotaSnapshot = QuotaSnapshot("", 0, 10_000, 0),
+    val updateState: AppUpdateState = AppUpdateState.Idle,
+    val installedCertSha256: String = "",
+    val repoPath: String = ""
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferences: AppPreferences,
     private val channelRepository: ChannelRepository,
-    private val quotaRepository: QuotaRepository
+    private val quotaRepository: QuotaRepository,
+    private val appUpdateManager: AppUpdateManager
 ) : ViewModel() {
+
+    private val installedCert = runCatching {
+        appUpdateManager.verifier.getInstalledSigningCertSha256s().firstOrNull().orEmpty()
+    }.getOrDefault("")
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferences.settingsFlow,
         channelRepository.observeChannels(),
-        quotaRepository.observeTodayQuota()
-    ) { settings, channels, quota ->
-        SettingsUiState(settings = settings, channels = channels, quota = quota)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+        quotaRepository.observeTodayQuota(),
+        appUpdateManager.state
+    ) { settings, channels, quota, updateState ->
+        SettingsUiState(
+            settings = settings,
+            channels = channels,
+            quota = quota,
+            updateState = updateState,
+            installedCertSha256 = installedCert,
+            repoPath = appUpdateManager.repoPath
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(installedCertSha256 = installedCert, repoPath = appUpdateManager.repoPath))
 
     fun setDefaultChannel(channelId: String?) {
         viewModelScope.launch { preferences.setDefaultChannelId(channelId) }
@@ -71,5 +91,29 @@ class SettingsViewModel @Inject constructor(
 
     fun setOfflineProxyConfig(webClientId: String, endpoint: String) {
         viewModelScope.launch { preferences.setOfflineProxyConfig(webClientId, endpoint) }
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setAutoUpdateCheckEnabled(enabled) }
+    }
+
+    fun saveGithubPat(rawPat: String) {
+        viewModelScope.launch { appUpdateManager.saveGithubPat(rawPat) }
+    }
+
+    fun checkForUpdateNow() {
+        viewModelScope.launch { appUpdateManager.checkForUpdate(silent = false) }
+    }
+
+    fun downloadAndVerify(update: AvailableAppUpdate) {
+        viewModelScope.launch { appUpdateManager.downloadAndVerifyUpdate(update) }
+    }
+
+    fun installVerifiedUpdate(activityContext: Context, ready: AppUpdateState.ReadyToInstall) {
+        appUpdateManager.launchInstaller(activityContext, ready)
+    }
+
+    fun dismissUpdateState() {
+        appUpdateManager.dismissState()
     }
 }

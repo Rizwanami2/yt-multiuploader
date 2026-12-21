@@ -26,7 +26,14 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Wifi
+import com.ytmultiuploader.app.BuildConfig
+import com.ytmultiuploader.app.data.update.AppUpdateState
+import com.ytmultiuploader.app.ui.components.ModernProgressBar
+import com.ytmultiuploader.app.ui.theme.ActiveProgressGradient
+import com.ytmultiuploader.app.ui.theme.StatusRose
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,6 +83,7 @@ fun SettingsScreen(
     var showDefaultChannelPicker by remember { mutableStateOf(false) }
     var webClientIdInput by remember(state.settings.webClientId) { mutableStateOf(state.settings.webClientId) }
     var proxyUrlInput by remember(state.settings.tokenExchangeEndpoint) { mutableStateOf(state.settings.tokenExchangeEndpoint) }
+    var githubPatInput by remember { mutableStateOf("") }
 
     val pm = remember { context.getSystemService(PowerManager::class.java) }
     val isBatteryExempt = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
@@ -110,6 +118,237 @@ fun SettingsScreen(
         }
 
         item { QuotaUsageBanner(quota = state.quota) }
+
+        // Safe GitHub Auto-Update & Signing Integrity Card
+        item {
+            StudioCard {
+                SectionEyebrow("Safe GitHub Auto-Update", icon = Icons.Default.SystemUpdate)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Source: github.com/${state.repoPath}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill("CERT LOCKED", StatusEmerald)
+                }
+
+                if (state.installedCertSha256.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = StudioTheme.tokens.inputSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.VerifiedUser, null, tint = StatusEmerald)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    "Pinned Signing Cert SHA-256",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StatusEmerald
+                                )
+                                Text(
+                                    state.installedCertSha256.take(35) + "…",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Auto-check GitHub Releases", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Verifies SHA-256 & exact signing key before install",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = state.settings.autoUpdateCheckEnabled,
+                        onCheckedChange = viewModel::setAutoUpdateCheckEnabled
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                when (val upd = state.updateState) {
+                    AppUpdateState.Idle -> {
+                        OutlinedButton(
+                            onClick = viewModel::checkForUpdateNow,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, StudioTheme.tokens.cardBorderStrong),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Check for Updates", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    AppUpdateState.Checking -> {
+                        ModernProgressBar(progress = 0.5f, brush = ActiveProgressGradient, height = 6.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Checking GitHub Releases…", style = MaterialTheme.typography.bodySmall)
+                    }
+                    AppUpdateState.UpToDate -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = StatusEmerald.copy(alpha = 0.12f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "You are on the latest release (v${BuildConfig.VERSION_NAME}).",
+                                color = StatusEmerald,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = viewModel::checkForUpdateNow, modifier = Modifier.fillMaxWidth()) {
+                            Text("Check Again")
+                        }
+                    }
+                    is AppUpdateState.UpdateAvailable -> {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = StatusSky.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, StatusSky.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("New version: ${upd.update.tagName}", fontWeight = FontWeight.Bold, color = StatusSky)
+                                if (upd.update.releaseNotes.isNotBlank()) {
+                                    Text(
+                                        upd.update.releaseNotes.take(240),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                GradientPrimaryButton(
+                                    text = "Download & Verify ${upd.update.tagName}",
+                                    height = 44.dp,
+                                    onClick = { viewModel.downloadAndVerify(upd.update) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    is AppUpdateState.Downloading -> {
+                        ModernProgressBar(
+                            progress = upd.progressPercent / 100f,
+                            brush = ActiveProgressGradient,
+                            height = 8.dp
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Downloading ${upd.update.tagName}: ${upd.progressPercent}%",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    is AppUpdateState.Verifying -> {
+                        ModernProgressBar(progress = 1f, brush = ActiveProgressGradient, height = 6.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Verifying SHA-256 & signing certificate match…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StatusSky
+                        )
+                    }
+                    is AppUpdateState.ReadyToInstall -> {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = StatusEmerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, StatusEmerald.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "Verified Safe Update Ready (${upd.update.tagName})",
+                                    fontWeight = FontWeight.Bold,
+                                    color = StatusEmerald
+                                )
+                                Text(
+                                    "Signing cert & SHA-256 matched 100%. Local DB & tokens stay intact.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                GradientPrimaryButton(
+                                    text = "Install Safe Update",
+                                    height = 44.dp,
+                                    onClick = { viewModel.installVerifiedUpdate(context, upd) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                    is AppUpdateState.Error -> {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = StatusRose.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, StatusRose.copy(alpha = 0.3f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                upd.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StatusRose,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = viewModel::checkForUpdateNow, modifier = Modifier.fillMaxWidth()) {
+                            Text("Retry Check")
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = githubPatInput,
+                    onValueChange = { githubPatInput = it },
+                    label = { Text("GitHub read-only token (only if repo is private)") },
+                    placeholder = {
+                        Text(if (state.settings.encryptedGithubPat.isNotBlank()) "Saved (encrypted)" else "github_pat_...")
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = StudioTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = {
+                        viewModel.saveGithubPat(githubPatInput)
+                        githubPatInput = ""
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (githubPatInput.isBlank()) "Clear Saved Token" else "Save Encrypted Token")
+                }
+            }
+        }
 
         // Upload Defaults Group
         item {

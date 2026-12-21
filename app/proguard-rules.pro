@@ -33,8 +33,9 @@
 }
 -keepclassmembers class * extends kotlinx.serialization.internal.GeneratedSerializer { *; }
 
-# Keep all YouTube Data API v3 DTOs, OAuth DTOs, and Navigation keys
+# Keep all YouTube Data API v3 DTOs, OAuth DTOs, Update DTOs, and Navigation keys
 -keep class com.ytmultiuploader.app.data.remote.dto.** { *; }
+-keep class com.ytmultiuploader.app.data.update.** { *; }
 -keep class com.ytmultiuploader.app.domain.model.** { *; }
 -keep class com.ytmultiuploader.app.ui.navigation.** { *; }
 

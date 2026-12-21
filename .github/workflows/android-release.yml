@@ -1,0 +1,109 @@
+name: Build & Publish Signed Android Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Release version name (e.g. 1.0.1)'
+        required: true
+        type: string
+      version_code:
+        description: 'Strictly increasing integer versionCode (e.g. 2)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Resolve versionName and versionCode
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION_NAME="${{ inputs.version_name }}"
+            VERSION_CODE="${{ inputs.version_code }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG#v}"
+            # Compute monotonic versionCode from semver (MMmmpp -> e.g. 1.2.3 -> 10203)
+            IFS='.' read -r MAJ MIN PAT <<< "${VERSION_NAME%%-*}"
+            VERSION_CODE=$(( (MAJ * 10000) + (MIN * 100) + PAT ))
+          fi
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Building versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}"
+
+      - name: Decode permanent release keystore from encrypted secrets
+        run: |
+          mkdir -p signing
+          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | tr -d '[:space:]' | base64 -d > signing/yt-multiuploader-release.jks
+
+      - name: Verify keystore SHA-256 fingerprint exists
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          keytool -list -v \
+            -keystore signing/yt-multiuploader-release.jks \
+            -alias "$RELEASE_KEY_ALIAS" \
+            -storepass "$RELEASE_STORE_PASSWORD" | grep -E "SHA1:|SHA256:"
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Signed Release APK (R8 enabled)
+        env:
+          RELEASE_STORE_FILE: signing/yt-multiuploader-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease \
+            -PversionName="${{ steps.version.outputs.version_name }}" \
+            -PversionCode="${{ steps.version.outputs.version_code }}" \
+            --no-daemon
+
+      - name: Prepare Release APK & SHA-256 Checksum
+        id: artifacts
+        run: |
+          mkdir -p dist
+          APK_NAME="YT-MultiUploader-${{ steps.version.outputs.version_name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > checksums.sha256)
+          cat dist/checksums.sha256
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up decoded keystore
+        if: always()
+        run: rm -f signing/yt-multiuploader-release.jks
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version_name }}
+          name: YT MultiUploader v${{ steps.version.outputs.version_name }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.artifacts.outputs.apk_name }}
+            dist/checksums.sha256

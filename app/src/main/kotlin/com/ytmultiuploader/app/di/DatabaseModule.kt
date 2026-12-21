@@ -29,7 +29,9 @@ object DatabaseModule {
             AppDatabase::class.java,
             AppDatabase.DATABASE_NAME
         )
-            .fallbackToDestructiveMigration(dropAllTables = true)
+            // Safe updates: NEVER use fallbackToDestructiveMigration — always preserve
+            // channels, encrypted OAuth tokens, upload queue, drafts, and history across updates.
+            // Add explicit Migration(oldVersion, newVersion) objects whenever schema version increments.
             .build()
 
     @Provides fun provideChannelDao(db: AppDatabase): ChannelDao = db.channelDao()

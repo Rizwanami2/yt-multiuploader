@@ -14,28 +14,37 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
 import com.ytmultiuploader.app.data.local.prefs.AppPreferences
+import com.ytmultiuploader.app.data.update.AppUpdateManager
+import com.ytmultiuploader.app.data.update.AppUpdateState
 import com.ytmultiuploader.app.domain.model.DarkThemeMode
 import com.ytmultiuploader.app.domain.model.SharePayload
 import com.ytmultiuploader.app.ui.navigation.AppNavigation
 import com.ytmultiuploader.app.ui.theme.YTMultiUploaderTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var appPreferences: AppPreferences
+    @Inject lateinit var appUpdateManager: AppUpdateManager
 
     private var pendingSharePayload by mutableStateOf<SharePayload?>(null)
 
@@ -48,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         requestPostNotificationsIfNeeded()
         handleIncomingShareIntent(intent)
+        lifecycleScope.launch { appUpdateManager.checkIfDue() }
 
         setContent {
             val settings by appPreferences.settingsFlow.collectAsState(initial = null)
@@ -73,6 +83,53 @@ class MainActivity : AppCompatActivity() {
             }
 
             YTMultiUploaderTheme(darkTheme = darkTheme) {
+                val updateState by appUpdateManager.state.collectAsState()
+                when (val upd = updateState) {
+                    is AppUpdateState.UpdateAvailable -> {
+                        AlertDialog(
+                            onDismissRequest = { appUpdateManager.dismissState() },
+                            title = { Text("Update Available (${upd.update.tagName})", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text(
+                                    upd.update.releaseNotes.take(280).ifBlank {
+                                        "A newer GitHub Release is available. Download verifies SHA-256 and exact signing certificate before installing."
+                                    }
+                                )
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { appUpdateManager.dismissState() }) { Text("Later") }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        lifecycleScope.launch { appUpdateManager.downloadAndVerifyUpdate(upd.update) }
+                                    }
+                                ) {
+                                    Text("Download & Verify", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        )
+                    }
+                    is AppUpdateState.ReadyToInstall -> {
+                        AlertDialog(
+                            onDismissRequest = { appUpdateManager.dismissState() },
+                            title = { Text("Safe Update Verified", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text("SHA-256 & signing key matched your installed app 100%. Installing ${upd.update.tagName} keeps all channels and encrypted tokens safe.")
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { appUpdateManager.dismissState() }) { Text("Later") }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { appUpdateManager.launchInstaller(this@MainActivity, upd) }) {
+                                    Text("Install Now", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        )
+                    }
+                    else -> Unit
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

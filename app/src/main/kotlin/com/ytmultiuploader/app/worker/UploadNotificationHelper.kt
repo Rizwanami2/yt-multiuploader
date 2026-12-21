@@ -110,6 +110,17 @@ class UploadNotificationHelper @Inject constructor(
         manager.notify(REAUTH_NOTIFICATION_ID, notification)
     }
 
+    fun notifyUpdateAvailable(tagName: String) {
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPLOAD_STATUS)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("App Update Available ($tagName)")
+            .setContentText("Open Settings to safely verify signing key & install the GitHub release.")
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent())
+            .build()
+        manager.notify(UPDATE_NOTIFICATION_ID, notification)
+    }
+
     private fun openAppIntent(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -128,5 +139,6 @@ class UploadNotificationHelper @Inject constructor(
         const val FOREGROUND_NOTIFICATION_BASE_ID = 2000
         const val STATUS_NOTIFICATION_BASE_ID = 5000
         const val REAUTH_NOTIFICATION_ID = 9001
+        const val UPDATE_NOTIFICATION_ID = 9002
     }
 }

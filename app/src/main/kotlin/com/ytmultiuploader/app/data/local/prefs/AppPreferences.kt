@@ -32,7 +32,10 @@ data class UserSettings(
     val webClientId: String = BuildConfig.DEFAULT_WEB_CLIENT_ID,
     val tokenExchangeEndpoint: String = BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT,
     val dataSyncWindowDateKey: String = "",
-    val dataSyncAccumulatedMs: Long = 0L
+    val dataSyncAccumulatedMs: Long = 0L,
+    val autoUpdateCheckEnabled: Boolean = true,
+    val lastUpdateCheckEpochMs: Long = 0L,
+    val encryptedGithubPat: String = ""
 )
 
 @Singleton
@@ -52,6 +55,9 @@ class AppPreferences @Inject constructor(
         val TOKEN_EXCHANGE_ENDPOINT = stringPreferencesKey("token_exchange_endpoint")
         val DATASYNC_WINDOW_DATE = stringPreferencesKey("datasync_window_date")
         val DATASYNC_ACCUMULATED_MS = longPreferencesKey("datasync_accumulated_ms")
+        val AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
+        val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
+        val ENCRYPTED_GITHUB_PAT = stringPreferencesKey("encrypted_github_pat")
     }
 
     val settingsFlow: Flow<UserSettings> = context.appDataStore.data.map { prefs ->
@@ -71,7 +77,10 @@ class AppPreferences @Inject constructor(
             tokenExchangeEndpoint = prefs[Keys.TOKEN_EXCHANGE_ENDPOINT]?.ifBlank { BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT }
                 ?: BuildConfig.DEFAULT_TOKEN_EXCHANGE_ENDPOINT,
             dataSyncWindowDateKey = prefs[Keys.DATASYNC_WINDOW_DATE] ?: "",
-            dataSyncAccumulatedMs = prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L
+            dataSyncAccumulatedMs = prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L,
+            autoUpdateCheckEnabled = prefs[Keys.AUTO_UPDATE_CHECK_ENABLED] ?: true,
+            lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
+            encryptedGithubPat = prefs[Keys.ENCRYPTED_GITHUB_PAT] ?: ""
         )
     }
 
@@ -126,6 +135,21 @@ class AppPreferences @Inject constructor(
             val base = if (currentKey == dateKeyUtc) prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L else 0L
             prefs[Keys.DATASYNC_WINDOW_DATE] = dateKeyUtc
             prefs[Keys.DATASYNC_ACCUMULATED_MS] = base + elapsedDeltaMs.coerceAtLeast(0L)
+        }
+    }
+
+    suspend fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        context.appDataStore.edit { it[Keys.AUTO_UPDATE_CHECK_ENABLED] = enabled }
+    }
+
+    suspend fun setLastUpdateCheckEpochMs(epochMs: Long) {
+        context.appDataStore.edit { it[Keys.LAST_UPDATE_CHECK_MS] = epochMs }
+    }
+
+    suspend fun setEncryptedGithubPat(encrypted: String) {
+        context.appDataStore.edit { prefs ->
+            if (encrypted.isBlank()) prefs.remove(Keys.ENCRYPTED_GITHUB_PAT)
+            else prefs[Keys.ENCRYPTED_GITHUB_PAT] = encrypted
         }
     }
 }

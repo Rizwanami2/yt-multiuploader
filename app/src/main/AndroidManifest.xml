@@ -19,6 +19,9 @@
     <!-- Prompt user to exempt app from battery optimization for reliable multi-GB uploads -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- In-app safe APK updates verified against SHA-256 and matching signing certificate -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Fallback media read permissions for legacy pickers/share intents on older API levels -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -81,6 +84,17 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+
+        <!-- FileProvider for safely installing verified GitHub Release APK updates -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

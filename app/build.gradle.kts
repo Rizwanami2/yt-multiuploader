@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -17,16 +18,37 @@ val localProps = Properties().apply {
 
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
-    if (file.exists()) file.inputStream().use(::load)
+    if (file.exists()) {
+        // Strip optional UTF-8 BOM if written by PowerShell Set-Content
+        val cleanText = file.readText(Charsets.UTF_8).removePrefix("\uFEFF")
+        cleanText.reader().use(::load)
+    }
 }
 
 fun escapeBuildConfigString(value: String): String =
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
+fun signingValue(propKey: String, envKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
 val webClientIdDefault = escapeBuildConfigString(localProps.getProperty("WEB_CLIENT_ID", "").trim())
 val tokenExchangeEndpointDefault = escapeBuildConfigString(
     localProps.getProperty("TOKEN_EXCHANGE_ENDPOINT", "").trim()
 )
+val githubOwnerDefault = escapeBuildConfigString(
+    (project.findProperty("githubOwner") as? String ?: "Rizwanami2").trim()
+)
+val githubRepoDefault = escapeBuildConfigString(
+    (project.findProperty("githubRepo") as? String ?: "yt-multiuploader").trim()
+)
+
+val appVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
+    ?: System.getenv("APP_VERSION_CODE")?.toIntOrNull()
+    ?: 10000
+val appVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
+    ?: System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
+    ?: "1.0.0"
 
 android {
     namespace = "com.ytmultiuploader.app"
@@ -36,27 +58,38 @@ android {
         applicationId = "com.ytmultiuploader.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Optional backend-assisted offline refresh configuration (NO client secrets ever stored in APK).
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$webClientIdDefault\"")
         buildConfigField("String", "DEFAULT_TOKEN_EXCHANGE_ENDPOINT", "\"$tokenExchangeEndpointDefault\"")
+        buildConfigField("String", "GITHUB_REPO_OWNER", "\"$githubOwnerDefault\"")
+        buildConfigField("String", "GITHUB_REPO_NAME", "\"$githubRepoDefault\"")
     }
 
+    val releaseStoreFilePath = signingValue("storeFile", "RELEASE_STORE_FILE")
+    val releaseStorePassword = signingValue("storePassword", "RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = signingValue("keyAlias", "RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = signingValue("keyPassword", "RELEASE_KEY_PASSWORD")
+
     signingConfigs {
-        if (keystoreProps.containsKey("storeFile") &&
-            keystoreProps.containsKey("storePassword") &&
-            keystoreProps.containsKey("keyAlias") &&
-            keystoreProps.containsKey("keyPassword")
+        if (releaseStoreFilePath != null &&
+            releaseStorePassword != null &&
+            releaseKeyAlias != null &&
+            releaseKeyPassword != null
         ) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                val rawFile = File(releaseStoreFilePath)
+                storeFile = if (rawFile.isAbsolute) rawFile else rootProject.file(releaseStoreFilePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -65,6 +98,9 @@ android {
         debug {
             applicationIdSuffix = ""
             isDebuggable = true
+            // Use the exact same permanent keystore for debug too when available,
+            // so debug <-> release upgrades preserve Room DB & OAuth SHA-1!
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
         release {
             isMinifyEnabled = true
@@ -150,7 +186,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // WorkManager (resumable foreground uploads)
+    // WorkManager (resumable foreground uploads + daily safe update check)
     implementation(libs.androidx.work.runtime.ktx)
 
     // DataStore Preferences

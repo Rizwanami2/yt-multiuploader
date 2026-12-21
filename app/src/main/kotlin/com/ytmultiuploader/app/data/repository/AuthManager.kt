@@ -61,7 +61,7 @@ class AuthManager @Inject constructor(
             val builder = AuthorizationRequest.builder()
                 .setRequestedScopes(REQUIRED_SCOPES)
                 .apply {
-                    if (!accountEmailHint.isNullOrBlank()) {
+                    if (!accountEmailHint.isNullOrBlank() && accountEmailHint.contains('@')) {
                         setAccount(Account(accountEmailHint, GOOGLE_ACCOUNT_TYPE))
                     }
                     if (useProxy) {
@@ -151,7 +151,7 @@ class AuthManager @Inject constructor(
             val request = AuthorizationRequest.builder()
                 .setRequestedScopes(REQUIRED_SCOPES)
                 .apply {
-                    if (googleAccountEmail.isNotBlank()) {
+                    if (googleAccountEmail.contains('@')) {
                         setAccount(Account(googleAccountEmail, GOOGLE_ACCOUNT_TYPE))
                     }
                 }

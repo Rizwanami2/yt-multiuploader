@@ -49,9 +49,14 @@ class ChannelRepository @Inject constructor(
         val channelDto = response.body()?.items?.firstOrNull()
             ?: error("No YouTube channel found for this selection.")
 
+        val normalizedEmail = googleAccountEmail.trim().takeIf { it.contains('@') }.orEmpty()
         val existing = channelDao.getById(channelDto.id)
-        val existingChannelsForEmail = channelDao.getAll().count {
-            it.googleAccountEmail.equals(googleAccountEmail, ignoreCase = true) && it.channelId != channelDto.id
+        val existingChannelsForEmail = if (normalizedEmail.isNotEmpty()) {
+            channelDao.getAll().count {
+                it.googleAccountEmail.equals(normalizedEmail, ignoreCase = true) && it.channelId != channelDto.id
+            }
+        } else {
+            0
         }
         val now = System.currentTimeMillis()
         val encryptedAccess = tokenCipher.encrypt(bundle.accessToken)
@@ -63,7 +68,9 @@ class ChannelRepository @Inject constructor(
             title = channelDto.snippet?.title?.ifBlank { channelDto.id } ?: channelDto.id,
             handle = channelDto.snippet?.customUrl,
             avatarUrl = channelDto.snippet?.thumbnails?.bestUrl(),
-            googleAccountEmail = googleAccountEmail.ifBlank { existing?.googleAccountEmail ?: "Unknown" },
+            googleAccountEmail = normalizedEmail.ifBlank {
+                existing?.googleAccountEmail?.takeIf { it.contains('@') }.orEmpty()
+            },
             isBrandAccount = existing?.isBrandAccount == true || existingChannelsForEmail > 0,
             authMode = bundle.authMode,
             authState = ChannelAuthState.ACTIVE,

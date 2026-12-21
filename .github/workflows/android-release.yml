@@ -49,7 +49,7 @@ jobs:
             VERSION_NAME="${TAG#v}"
             # Compute monotonic versionCode from semver (MMmmpp -> e.g. 1.2.3 -> 10203)
             IFS='.' read -r MAJ MIN PAT <<< "${VERSION_NAME%%-*}"
-            VERSION_CODE=$(( (MAJ * 10000) + (MIN * 100) + PAT ))
+            VERSION_CODE=$(( (10#${MAJ:-0} * 10000) + (10#${MIN:-0} * 100) + 10#${PAT:-0} ))
           fi
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"

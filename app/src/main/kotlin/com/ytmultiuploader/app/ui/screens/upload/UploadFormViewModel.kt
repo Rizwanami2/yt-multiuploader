@@ -530,6 +530,10 @@ class UploadFormViewModel @Inject constructor(
                 _state.update { it.copy(statusMessage = "Select at least one video.", isError = true) }
                 return@launch
             }
+            if (s.selectedVideos.any { it.meta.sizeBytes <= 0L }) {
+                _state.update { it.copy(statusMessage = "One or more selected videos report 0 bytes. Please re-select.", isError = true) }
+                return@launch
+            }
             val valResult = revalidate()
             if (!valResult.isValid) {
                 val firstErr = valResult.titleError ?: valResult.descriptionError ?: valResult.tagsError ?: valResult.scheduleError

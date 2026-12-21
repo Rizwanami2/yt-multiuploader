@@ -338,7 +338,15 @@ class ResumableUploadWorker @AssistedInject constructor(
             }
         }
 
+        if (item.totalBytes <= 0L) {
+            return VideoUploadOutcome.Failed(
+                UploadErrorType.INVALID_METADATA,
+                "Could not determine a valid video file size (0 bytes). Re-select the video file."
+            )
+        }
+
         // 2. Stream chunk-by-chunk directly from content URI.
+        val activeSessionUri = sessionUri
         val buffer = ByteArray(chunkSize)
         var consecutiveChunkFailures = 0
 
@@ -376,7 +384,7 @@ class ResumableUploadWorker @AssistedInject constructor(
                 val chunkStartWallMs = System.currentTimeMillis()
                 val result = resumableClient.uploadChunk(
                     accessToken = token,
-                    sessionUri = sessionUri!!,
+                    sessionUri = activeSessionUri,
                     mimeType = item.mimeType,
                     totalBytes = item.totalBytes,
                     startByte = currentOffset,
@@ -400,8 +408,15 @@ class ResumableUploadWorker @AssistedInject constructor(
                         val confirmed = result.confirmedBytes.coerceIn(0L, item.totalBytes)
 
                         if (confirmed != currentOffset + actuallyRead) {
-                            // Server acknowledged a different byte offset: re-seek stream cleanly via retry.
-                            queueDao.updateProgress(itemId, confirmed, speed, 0, UploadStatus.RETRY_WAITING)
+                            // Server acknowledged a different byte offset (or stalled). Bound retries to prevent infinite loop.
+                            val nextRetry = latest.retryCount + 1
+                            if (nextRetry > MAX_RETRIES) {
+                                return VideoUploadOutcome.Failed(
+                                    UploadErrorType.HTTP_ERROR,
+                                    "Upload stalled after $MAX_RETRIES offset-recovery attempts (last confirmed byte: $confirmed)."
+                                )
+                            }
+                            queueDao.updateProgress(itemId, confirmed, speed, nextRetry, UploadStatus.RETRY_WAITING)
                             return VideoUploadOutcome.RetryScheduled
                         }
 
@@ -459,7 +474,7 @@ class ResumableUploadWorker @AssistedInject constructor(
         }
 
         // Loop exited without 200/201 -> query final server status to confirm video ID.
-        return when (val finalCheck = resumableClient.queryConfirmedOffset(token, sessionUri!!, item.totalBytes)) {
+        return when (val finalCheck = resumableClient.queryConfirmedOffset(token, activeSessionUri, item.totalBytes)) {
             is RangeQueryResult.Completed -> VideoUploadOutcome.Uploaded(finalCheck.video.id, token)
             else -> VideoUploadOutcome.RetryScheduled
         }

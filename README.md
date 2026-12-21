@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/yt-multiuploader-logo.png" alt="YT MultiUploader Logo" width="128" />
+</p>
+
 # YT MultiUploader (Android / Kotlin / Jetpack Compose)
 
 Production-grade, personal-use Android application to upload videos across unlimited YouTube channels (including Brand Accounts) using resumable chunked uploads, Android Keystore AES-256-GCM encrypted token storage, WorkManager foreground sync (`dataSync`), and full metadata controls.

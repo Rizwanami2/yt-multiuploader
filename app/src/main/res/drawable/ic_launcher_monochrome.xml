@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle back card silhouette -->
+    <path
+        android:fillColor="#66000000"
+        android:pathData="M43,27 L73,27 C78.5,27 83,31.5 83,37 L83,61 C83,66.5 78.5,71 73,71 L43,71 C37.5,71 33,66.5 33,61 L33,37 C33,31.5 37.5,27 43,27 Z" />
+    <!-- Primary badge with evenOdd arrow cutout -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M36,34 L68,34 C74.1,34 79,38.9 79,45 L79,68 C79,74.1 74.1,79 68,79 L36,79 C29.9,79 25,74.1 25,68 L25,45 C25,38.9 29.9,34 36,34 Z M52,41.5 L62.5,53.5 L56.2,53.5 L56.2,64.2 L47.8,64.2 L47.8,53.5 L41.5,53.5 Z M43,67.5 L61,67.5 C62,67.5 62.8,68.3 62.8,69.3 C62.8,70.3 62,71.1 61,71.1 L43,71.1 C42,71.1 41.2,70.3 41.2,69.3 C41.2,68.3 42,67.5 43,67.5 Z" />
+</vector>

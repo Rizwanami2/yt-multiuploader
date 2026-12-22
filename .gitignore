@@ -1,6 +1,7 @@
 # Gradle / Android build outputs
 *.iml
 .gradle/
+.kotlin/
 build/
 app/build/
 captures/

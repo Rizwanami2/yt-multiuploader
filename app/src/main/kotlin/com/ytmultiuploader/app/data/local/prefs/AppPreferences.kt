@@ -38,7 +38,11 @@ data class UserSettings(
     val encryptedGithubPat: String = "",
     val pendingPkceState: String = "",
     val pendingPkceVerifier: String = "",
-    val pendingPkceEmailHint: String = ""
+    val pendingPkceEmailHint: String = "",
+    val pendingPkceRedirectUri: String = "",
+    val desktopClientId: String = "",
+    val encryptedDesktopClientSecret: String = "",
+    val keepScreenAwakeWhileOpen: Boolean = false
 )
 
 @Singleton
@@ -64,6 +68,10 @@ class AppPreferences @Inject constructor(
         val PENDING_PKCE_STATE = stringPreferencesKey("pending_pkce_state")
         val PENDING_PKCE_VERIFIER = stringPreferencesKey("pending_pkce_verifier")
         val PENDING_PKCE_EMAIL_HINT = stringPreferencesKey("pending_pkce_email_hint")
+        val PENDING_PKCE_REDIRECT_URI = stringPreferencesKey("pending_pkce_redirect_uri")
+        val DESKTOP_CLIENT_ID = stringPreferencesKey("desktop_client_id")
+        val ENCRYPTED_DESKTOP_CLIENT_SECRET = stringPreferencesKey("encrypted_desktop_client_secret")
+        val KEEP_SCREEN_AWAKE = booleanPreferencesKey("keep_screen_awake_while_open")
     }
 
     val settingsFlow: Flow<UserSettings> = context.appDataStore.data.map { prefs ->
@@ -89,7 +97,11 @@ class AppPreferences @Inject constructor(
             encryptedGithubPat = prefs[Keys.ENCRYPTED_GITHUB_PAT] ?: "",
             pendingPkceState = prefs[Keys.PENDING_PKCE_STATE] ?: "",
             pendingPkceVerifier = prefs[Keys.PENDING_PKCE_VERIFIER] ?: "",
-            pendingPkceEmailHint = prefs[Keys.PENDING_PKCE_EMAIL_HINT] ?: ""
+            pendingPkceEmailHint = prefs[Keys.PENDING_PKCE_EMAIL_HINT] ?: "",
+            pendingPkceRedirectUri = prefs[Keys.PENDING_PKCE_REDIRECT_URI] ?: "",
+            desktopClientId = prefs[Keys.DESKTOP_CLIENT_ID] ?: "",
+            encryptedDesktopClientSecret = prefs[Keys.ENCRYPTED_DESKTOP_CLIENT_SECRET] ?: "",
+            keepScreenAwakeWhileOpen = prefs[Keys.KEEP_SCREEN_AWAKE] ?: false
         )
     }
 
@@ -162,11 +174,17 @@ class AppPreferences @Inject constructor(
         }
     }
 
-    suspend fun savePendingPkceSession(state: String, verifier: String, emailHint: String) {
+    suspend fun savePendingPkceSession(
+        state: String,
+        verifier: String,
+        emailHint: String,
+        redirectUri: String = ""
+    ) {
         context.appDataStore.edit { prefs ->
             prefs[Keys.PENDING_PKCE_STATE] = state
             prefs[Keys.PENDING_PKCE_VERIFIER] = verifier
             prefs[Keys.PENDING_PKCE_EMAIL_HINT] = emailHint
+            prefs[Keys.PENDING_PKCE_REDIRECT_URI] = redirectUri
         }
     }
 
@@ -175,6 +193,26 @@ class AppPreferences @Inject constructor(
             prefs.remove(Keys.PENDING_PKCE_STATE)
             prefs.remove(Keys.PENDING_PKCE_VERIFIER)
             prefs.remove(Keys.PENDING_PKCE_EMAIL_HINT)
+            prefs.remove(Keys.PENDING_PKCE_REDIRECT_URI)
         }
+    }
+
+    suspend fun saveDesktopOAuthConfig(clientId: String, encryptedClientSecret: String) {
+        context.appDataStore.edit { prefs ->
+            prefs[Keys.DESKTOP_CLIENT_ID] = clientId.trim()
+            if (encryptedClientSecret.isBlank()) prefs.remove(Keys.ENCRYPTED_DESKTOP_CLIENT_SECRET)
+            else prefs[Keys.ENCRYPTED_DESKTOP_CLIENT_SECRET] = encryptedClientSecret
+        }
+    }
+
+    suspend fun clearDesktopOAuthConfig() {
+        context.appDataStore.edit { prefs ->
+            prefs.remove(Keys.DESKTOP_CLIENT_ID)
+            prefs.remove(Keys.ENCRYPTED_DESKTOP_CLIENT_SECRET)
+        }
+    }
+
+    suspend fun setKeepScreenAwakeWhileOpen(enabled: Boolean) {
+        context.appDataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
     }
 }

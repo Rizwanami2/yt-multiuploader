@@ -84,6 +84,11 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           ANDROID_OAUTH_CLIENT_ID: ${{ secrets.ANDROID_OAUTH_CLIENT_ID }}
         run: |
+          if [ -z "$ANDROID_OAUTH_CLIENT_ID" ]; then
+            echo "::warning::ANDROID_OAUTH_CLIENT_ID secret is empty — VidIQ Browser PKCE will be disabled!"
+          else
+            echo "ANDROID_OAUTH_CLIENT_ID configured (redirect scheme: com.googleusercontent.apps.${ANDROID_OAUTH_CLIENT_ID%.apps.googleusercontent.com})"
+          fi
           ./gradlew assembleRelease \
             -PversionName="${{ steps.version.outputs.version_name }}" \
             -PversionCode="${{ steps.version.outputs.version_code }}" \

@@ -26,4 +26,17 @@ class PkceHelperTest {
         assertThat(PkceHelper.extractEmailFromIdToken(fakeJwt)).isEqualTo("creator@gmail.com")
         assertThat(PkceHelper.extractEmailFromIdToken("invalid")).isNull()
     }
+
+    @Test
+    fun parseClientSecretJson_parsesDesktopInstalledAndRejectsBadJson() {
+        val desktopJson = """
+            {"installed":{"client_id":"12345-abc.apps.googleusercontent.com","client_secret":"GOCSPX-secret123"}}
+        """.trimIndent()
+        val parsed = PkceHelper.parseClientSecretJson(desktopJson).getOrThrow()
+        assertThat(parsed.first).isEqualTo("12345-abc.apps.googleusercontent.com")
+        assertThat(parsed.second).isEqualTo("GOCSPX-secret123")
+
+        val bad = PkceHelper.parseClientSecretJson("""{"foo":"bar"}""")
+        assertThat(bad.isFailure).isTrue()
+    }
 }

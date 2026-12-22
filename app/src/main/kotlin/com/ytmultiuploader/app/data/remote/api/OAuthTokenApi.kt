@@ -29,6 +29,7 @@ interface OAuthTokenApi {
     suspend fun exchangePkceAuthCode(
         @Field("grant_type") grantType: String = "authorization_code",
         @Field("client_id") clientId: String,
+        @Field("client_secret") clientSecret: String? = null,
         @Field("code") code: String,
         @Field("code_verifier") codeVerifier: String,
         @Field("redirect_uri") redirectUri: String
@@ -39,6 +40,7 @@ interface OAuthTokenApi {
     suspend fun refreshPkceToken(
         @Field("grant_type") grantType: String = "refresh_token",
         @Field("client_id") clientId: String,
+        @Field("client_secret") clientSecret: String? = null,
         @Field("refresh_token") refreshToken: String
     ): Response<GoogleOAuthTokenResponseDto>
 

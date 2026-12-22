@@ -71,6 +71,9 @@ enum class ProcessingStatus {
 @Keep
 @Serializable
 enum class AuthMode {
+    /** Simple Desktop-app OAuth 2.0 via local 127.0.0.1 loopback server (no SHA-1, no rebuilds, full Brand Accounts + refresh_token). */
+    LOCAL_LOOPBACK,
+
     /** VidIQ-style Chrome Custom Tab OAuth 2.0 + PKCE (Android Client ID, zero secrets, real refresh_token + Brand Accounts). */
     BROWSER_PKCE,
 

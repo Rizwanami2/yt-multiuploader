@@ -396,6 +396,23 @@ fun SettingsScreen(
                     Switch(checked = state.settings.wifiOnlyDefault, onCheckedChange = viewModel::setWifiOnlyDefault)
                 }
 
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TintedIconBadge(Icons.Default.BatteryChargingFull, StatusEmerald)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Keep App Awake & Online", fontWeight = FontWeight.SemiBold)
+                        Text("Keeps screen & local server active while app is open", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = state.settings.keepScreenAwakeWhileOpen,
+                        onCheckedChange = viewModel::setKeepScreenAwakeWhileOpen
+                    )
+                }
+
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

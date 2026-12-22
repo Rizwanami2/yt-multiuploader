@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -63,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        authManager.ensureLocalServerOnline()
         requestPostNotificationsIfNeeded()
         handleIncomingIntent(intent)
         lifecycleScope.launch { appUpdateManager.checkIfDue() }
@@ -73,6 +75,14 @@ class MainActivity : AppCompatActivity() {
                 DarkThemeMode.SYSTEM -> isSystemInDarkTheme()
                 DarkThemeMode.LIGHT -> false
                 DarkThemeMode.DARK -> true
+            }
+
+            LaunchedEffect(settings?.keepScreenAwakeWhileOpen) {
+                if (settings?.keepScreenAwakeWhileOpen == true) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
 
             LaunchedEffect(darkTheme) {

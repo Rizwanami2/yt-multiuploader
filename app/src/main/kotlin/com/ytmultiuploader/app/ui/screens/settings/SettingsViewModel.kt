@@ -97,6 +97,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferences.setAutoUpdateCheckEnabled(enabled) }
     }
 
+    fun setKeepScreenAwakeWhileOpen(enabled: Boolean) {
+        viewModelScope.launch { preferences.setKeepScreenAwakeWhileOpen(enabled) }
+    }
+
     fun saveGithubPat(rawPat: String) {
         viewModelScope.launch { appUpdateManager.saveGithubPat(rawPat) }
     }

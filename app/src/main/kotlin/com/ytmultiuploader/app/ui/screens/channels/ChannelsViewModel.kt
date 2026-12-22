@@ -3,6 +3,7 @@ package com.ytmultiuploader.app.ui.screens.channels
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ytmultiuploader.app.data.local.prefs.AppPreferences
@@ -32,7 +33,11 @@ data class ChannelsUiState(
     val message: String? = null,
     val isError: Boolean = false,
     val installedSha1: String = "",
-    val isBrowserPkceConfigured: Boolean = false
+    val isBrowserPkceConfigured: Boolean = false,
+    val hasDesktopOAuthConfig: Boolean = false,
+    val desktopClientIdPreview: String = "",
+    val isLocalServerOnline: Boolean = false,
+    val localServerPort: Int = 0
 )
 
 @HiltViewModel
@@ -50,6 +55,9 @@ class ChannelsViewModel @Inject constructor(
     private val installedSha1 = authManager.getInstalledCertSha1()
 
     init {
+        // Keep lightweight 127.0.0.1 loopback listener ready whenever Channels is open.
+        authManager.ensureLocalServerOnline()
+
         viewModelScope.launch {
             authManager.browserAuthEvent.collectLatest { event ->
                 when (event) {
@@ -75,42 +83,93 @@ class ChannelsViewModel @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val channelsFlow = _searchQuery.flatMapLatest { q -> channelRepository.observeChannels(q) }
 
+    private val serverStatusFlow = combine(
+        authManager.isLoopbackServerOnline,
+        authManager.loopbackPort
+    ) { online, port -> online to port }
+
     val uiState: StateFlow<ChannelsUiState> = combine(
         channelsFlow,
         _searchQuery,
         preferences.settingsFlow,
-        _isAuthorizing,
-        combine(_pendingResolution, _pendingEmail, _feedback) { a, b, c -> Triple(a, b, c) }
-    ) { channels, query, settings, busy, extras ->
+        combine(_isAuthorizing, _pendingResolution, _pendingEmail, _feedback) { busy, pi, em, fb ->
+            Quad(busy, pi, em, fb)
+        },
+        serverStatusFlow
+    ) { channels, query, settings, extras, serverStatus ->
+        val desktopId = settings.desktopClientId
         ChannelsUiState(
             channels = channels,
             searchQuery = query,
             defaultChannelId = settings.defaultChannelId,
-            isAuthorizing = busy,
-            pendingResolution = extras.first,
-            pendingAccountEmailHint = extras.second,
-            message = extras.third?.first,
-            isError = extras.third?.second ?: false,
+            isAuthorizing = extras.busy,
+            pendingResolution = extras.pi,
+            pendingAccountEmailHint = extras.em,
+            message = extras.fb?.first,
+            isError = extras.fb?.second ?: false,
             installedSha1 = installedSha1,
-            isBrowserPkceConfigured = authManager.isBrowserPkceConfigured
+            isBrowserPkceConfigured = authManager.isBrowserPkceConfigured,
+            hasDesktopOAuthConfig = desktopId.endsWith(".apps.googleusercontent.com"),
+            desktopClientIdPreview = if (desktopId.length > 26) desktopId.take(18) + "…" + desktopId.takeLast(8) else desktopId,
+            isLocalServerOnline = serverStatus.first,
+            localServerPort = serverStatus.second
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
         ChannelsUiState(
             installedSha1 = installedSha1,
-            isBrowserPkceConfigured = authManager.isBrowserPkceConfigured
+            isBrowserPkceConfigured = authManager.isBrowserPkceConfigured,
+            isLocalServerOnline = authManager.isLoopbackServerOnline.value,
+            localServerPort = authManager.loopbackPort.value
         )
+    )
+
+    private data class Quad(
+        val busy: Boolean,
+        val pi: PendingIntent?,
+        val em: String,
+        val fb: Pair<String, Boolean>?
     )
 
     fun updateSearch(query: String) {
         _searchQuery.value = query
     }
 
+    fun importClientSecretJson(uri: Uri) {
+        viewModelScope.launch {
+            val res = authManager.importClientSecretJsonFromUri(uri)
+            res.onSuccess {
+                _feedback.value = "OAuth JSON saved! Now tap 'Connect YouTube Channel'." to false
+            }.onFailure { err ->
+                _feedback.value = (err.message ?: "Invalid client_secret.json file.") to true
+            }
+        }
+    }
+
+    fun saveManualDesktopCredentials(clientId: String, clientSecret: String) {
+        viewModelScope.launch {
+            runCatching {
+                authManager.saveDesktopOAuthCredentials(clientId, clientSecret)
+            }.onSuccess {
+                _feedback.value = "Saved! Now tap 'Connect YouTube Channel'." to false
+            }.onFailure { err ->
+                _feedback.value = (err.message ?: "Invalid Client ID.") to true
+            }
+        }
+    }
+
+    fun clearDesktopCredentials() {
+        viewModelScope.launch {
+            authManager.clearDesktopOAuthCredentials()
+            _feedback.value = "Cleared saved OAuth credentials." to false
+        }
+    }
+
     /**
-     * VidIQ-style direct browser OAuth 2.0 + PKCE channel connect (supports ALL Brand Accounts + offline refresh_token).
+     * Simplest 1-tap connect via local `127.0.0.1` loopback server + Chrome Custom Tab.
      */
-    fun connectWithBrowser(activity: Activity?, loginHintEmail: String = "") {
+    fun connectSimple(activity: Activity?, loginHintEmail: String = "") {
         if (activity == null) {
             _feedback.value = "Unable to access Activity context." to true
             return
@@ -118,7 +177,13 @@ class ChannelsViewModel @Inject constructor(
         viewModelScope.launch {
             _isAuthorizing.value = true
             _feedback.value = null
-            val error = authManager.startBrowserPkceAuthorization(activity, loginHintEmail)
+            val error = if (uiState.value.hasDesktopOAuthConfig) {
+                authManager.startLocalLoopbackAuthorization(activity, loginHintEmail)
+            } else if (authManager.isBrowserPkceConfigured) {
+                authManager.startBrowserPkceAuthorization(activity, loginHintEmail)
+            } else {
+                "First tap 'Import client_secret.json' below (Desktop app JSON from Google Cloud)."
+            }
             if (error != null) {
                 _isAuthorizing.value = false
                 _feedback.value = error to true
@@ -126,9 +191,6 @@ class ChannelsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Fallback Play Services AuthorizationClient sign-in.
-     */
     fun startAddChannel(activity: Activity? = null, accountEmailHint: String = "") {
         viewModelScope.launch {
             _isAuthorizing.value = true
@@ -194,7 +256,7 @@ class ChannelsViewModel @Inject constructor(
                 preferences.setDefaultChannelId(ch.channelId)
             }
             val tokenKind = if (ch.hasRefreshToken) "offline refresh token" else "access token"
-            _feedback.value = "Connected \"${ch.title}\" with Keystore-encrypted $tokenKind." to false
+            _feedback.value = "Connected \"${ch.title}\" ($tokenKind)!" to false
         }.onFailure { err ->
             _feedback.value = (err.message ?: "Could not register channel.") to true
         }
@@ -213,7 +275,7 @@ class ChannelsViewModel @Inject constructor(
             if (preferences.current().defaultChannelId == channelId) {
                 preferences.setDefaultChannelId(null)
             }
-            _feedback.value = "Channel removed and token revocation sent." to false
+            _feedback.value = "Channel removed." to false
         }
     }
 

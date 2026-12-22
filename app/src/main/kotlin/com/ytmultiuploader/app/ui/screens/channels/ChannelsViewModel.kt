@@ -16,7 +16,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -59,7 +58,7 @@ class ChannelsViewModel @Inject constructor(
         authManager.ensureLocalServerOnline()
 
         viewModelScope.launch {
-            authManager.browserAuthEvent.collectLatest { event ->
+            authManager.browserAuthEvent.collect { event ->
                 when (event) {
                     BrowserAuthEvent.Idle -> Unit
                     BrowserAuthEvent.Processing -> {
@@ -67,13 +66,13 @@ class ChannelsViewModel @Inject constructor(
                         _feedback.value = "Connecting YouTube channel…" to false
                     }
                     is BrowserAuthEvent.Success -> {
-                        authManager.consumeBrowserAuthEvent()
                         registerBundle(AuthRequestOutcome.Ready(event.bundle, event.email))
+                        authManager.consumeBrowserAuthEvent()
                     }
                     is BrowserAuthEvent.Error -> {
-                        authManager.consumeBrowserAuthEvent()
                         _isAuthorizing.value = false
                         _feedback.value = event.message to true
+                        authManager.consumeBrowserAuthEvent()
                     }
                 }
             }

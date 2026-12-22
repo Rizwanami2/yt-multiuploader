@@ -6,6 +6,7 @@ import com.ytmultiuploader.app.data.remote.api.YouTubeApiService
 import com.ytmultiuploader.app.data.security.TokenCipher
 import com.ytmultiuploader.app.domain.model.ChannelAuthState
 import com.ytmultiuploader.app.domain.model.ChannelInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -39,7 +40,7 @@ class ChannelRepository @Inject constructor(
     suspend fun registerAuthorizedChannel(
         bundle: GrantedTokenBundle,
         googleAccountEmail: String
-    ): Result<ChannelInfo> = runCatching {
+    ): Result<ChannelInfo> = try {
         val response = youTubeApi.getMyChannels(authHeader = "Bearer ${bundle.accessToken}")
         quotaRepository.recordApiUnits(QuotaRepository.COST_CHANNELS_LIST)
 
@@ -88,7 +89,11 @@ class ChannelRepository @Inject constructor(
             updatedAtEpochMs = now
         )
         channelDao.upsert(entity)
-        toDomain(entity)
+        Result.success(toDomain(entity))
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (t: Throwable) {
+        Result.failure(t)
     }
 
     /**

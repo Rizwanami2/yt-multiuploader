@@ -59,7 +59,9 @@ Localization: English (`res/values/strings.xml`) and Bangla (`res/values-bn/stri
      ```bash
      keytool -list -v -keystore <your-keystore.jks> -alias <your-alias>
      ```
-4. **Never commit or hard-code client secrets inside the APK.**
+   - Under **Advanced settings**, check **Enable custom URI scheme** (required for VidIQ-style direct Chrome Custom Tab + OAuth 2.0 PKCE Brand Account selection).
+   - Set `ANDROID_OAUTH_CLIENT_ID=<your-client-id>.apps.googleusercontent.com` in `local.properties` and as GitHub Actions secret `ANDROID_OAUTH_CLIENT_ID`.
+4. **Never commit or hard-code client secrets inside the APK.** (The Android OAuth Client ID is public and uses PKCE `S256` with zero client secret.)
 
 ### Optional Offline Refresh Proxy Mode
 By default the app runs in `GIS_DIRECT` mode (pure Android OAuth Client ID via Google Identity Services `AuthorizationClient` — zero backend, zero secrets).

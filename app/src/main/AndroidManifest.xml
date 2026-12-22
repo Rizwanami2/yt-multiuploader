@@ -64,6 +64,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="video/*" />
             </intent-filter>
+
+            <!-- VidIQ-style Browser OAuth 2.0 PKCE redirect URI (Android OAuth Client ID, zero secrets) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${oauthRedirectScheme}"
+                    android:path="/oauth2redirect" />
+            </intent-filter>
         </activity>
 
         <!-- Disable default WorkManager initializer so HiltWorkerFactory is used -->

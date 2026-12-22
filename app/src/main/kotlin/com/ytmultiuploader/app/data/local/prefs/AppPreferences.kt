@@ -35,7 +35,10 @@ data class UserSettings(
     val dataSyncAccumulatedMs: Long = 0L,
     val autoUpdateCheckEnabled: Boolean = true,
     val lastUpdateCheckEpochMs: Long = 0L,
-    val encryptedGithubPat: String = ""
+    val encryptedGithubPat: String = "",
+    val pendingPkceState: String = "",
+    val pendingPkceVerifier: String = "",
+    val pendingPkceEmailHint: String = ""
 )
 
 @Singleton
@@ -58,6 +61,9 @@ class AppPreferences @Inject constructor(
         val AUTO_UPDATE_CHECK_ENABLED = booleanPreferencesKey("auto_update_check_enabled")
         val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
         val ENCRYPTED_GITHUB_PAT = stringPreferencesKey("encrypted_github_pat")
+        val PENDING_PKCE_STATE = stringPreferencesKey("pending_pkce_state")
+        val PENDING_PKCE_VERIFIER = stringPreferencesKey("pending_pkce_verifier")
+        val PENDING_PKCE_EMAIL_HINT = stringPreferencesKey("pending_pkce_email_hint")
     }
 
     val settingsFlow: Flow<UserSettings> = context.appDataStore.data.map { prefs ->
@@ -80,7 +86,10 @@ class AppPreferences @Inject constructor(
             dataSyncAccumulatedMs = prefs[Keys.DATASYNC_ACCUMULATED_MS] ?: 0L,
             autoUpdateCheckEnabled = prefs[Keys.AUTO_UPDATE_CHECK_ENABLED] ?: true,
             lastUpdateCheckEpochMs = prefs[Keys.LAST_UPDATE_CHECK_MS] ?: 0L,
-            encryptedGithubPat = prefs[Keys.ENCRYPTED_GITHUB_PAT] ?: ""
+            encryptedGithubPat = prefs[Keys.ENCRYPTED_GITHUB_PAT] ?: "",
+            pendingPkceState = prefs[Keys.PENDING_PKCE_STATE] ?: "",
+            pendingPkceVerifier = prefs[Keys.PENDING_PKCE_VERIFIER] ?: "",
+            pendingPkceEmailHint = prefs[Keys.PENDING_PKCE_EMAIL_HINT] ?: ""
         )
     }
 
@@ -150,6 +159,22 @@ class AppPreferences @Inject constructor(
         context.appDataStore.edit { prefs ->
             if (encrypted.isBlank()) prefs.remove(Keys.ENCRYPTED_GITHUB_PAT)
             else prefs[Keys.ENCRYPTED_GITHUB_PAT] = encrypted
+        }
+    }
+
+    suspend fun savePendingPkceSession(state: String, verifier: String, emailHint: String) {
+        context.appDataStore.edit { prefs ->
+            prefs[Keys.PENDING_PKCE_STATE] = state
+            prefs[Keys.PENDING_PKCE_VERIFIER] = verifier
+            prefs[Keys.PENDING_PKCE_EMAIL_HINT] = emailHint
+        }
+    }
+
+    suspend fun clearPendingPkceSession() {
+        context.appDataStore.edit { prefs ->
+            prefs.remove(Keys.PENDING_PKCE_STATE)
+            prefs.remove(Keys.PENDING_PKCE_VERIFIER)
+            prefs.remove(Keys.PENDING_PKCE_EMAIL_HINT)
         }
     }
 }

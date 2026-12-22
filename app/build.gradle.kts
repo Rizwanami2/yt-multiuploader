@@ -36,6 +36,17 @@ val webClientIdDefault = escapeBuildConfigString(localProps.getProperty("WEB_CLI
 val tokenExchangeEndpointDefault = escapeBuildConfigString(
     localProps.getProperty("TOKEN_EXCHANGE_ENDPOINT", "").trim()
 )
+val rawAndroidClientId = (
+    System.getenv("ANDROID_OAUTH_CLIENT_ID")?.takeIf { it.isNotBlank() }
+        ?: (project.findProperty("androidOAuthClientId") as? String)?.takeIf { it.isNotBlank() }
+        ?: localProps.getProperty("ANDROID_OAUTH_CLIENT_ID", "")
+    ).trim()
+val androidClientIdDefault = escapeBuildConfigString(rawAndroidClientId)
+val oauthRedirectScheme = if (rawAndroidClientId.endsWith(".apps.googleusercontent.com")) {
+    "com.googleusercontent.apps." + rawAndroidClientId.removeSuffix(".apps.googleusercontent.com")
+} else {
+    "com.ytmultiuploader.oauth-unconfigured"
+}
 val githubOwnerDefault = escapeBuildConfigString(
     (project.findProperty("githubOwner") as? String ?: "Rizwanami2").trim()
 )
@@ -66,8 +77,11 @@ android {
         // Optional backend-assisted offline refresh configuration (NO client secrets ever stored in APK).
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$webClientIdDefault\"")
         buildConfigField("String", "DEFAULT_TOKEN_EXCHANGE_ENDPOINT", "\"$tokenExchangeEndpointDefault\"")
+        buildConfigField("String", "DEFAULT_ANDROID_CLIENT_ID", "\"$androidClientIdDefault\"")
+        buildConfigField("String", "OAUTH_REDIRECT_SCHEME", "\"$oauthRedirectScheme\"")
         buildConfigField("String", "GITHUB_REPO_OWNER", "\"$githubOwnerDefault\"")
         buildConfigField("String", "GITHUB_REPO_NAME", "\"$githubRepoDefault\"")
+        manifestPlaceholders["oauthRedirectScheme"] = oauthRedirectScheme
     }
 
     val releaseStoreFilePath = signingValue("storeFile", "RELEASE_STORE_FILE")

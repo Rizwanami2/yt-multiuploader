@@ -1,6 +1,12 @@
 package com.ytmultiuploader.app.ui.screens.channels
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,6 +81,8 @@ fun ChannelsScreen(
     viewModel: ChannelsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     var showAddDialog by remember { mutableStateOf(false) }
     var showSetupGuide by remember { mutableStateOf(false) }
     var channelToRemove by remember { mutableStateOf<ChannelInfo?>(null) }
@@ -84,15 +92,20 @@ fun ChannelsScreen(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { activityResult ->
         viewModel.onAuthorizationResult(
+            activity = activity,
             data = activityResult.data,
-            cancelled = activityResult.resultCode != Activity.RESULT_OK
+            resultCode = activityResult.resultCode
         )
     }
 
     LaunchedEffect(state.pendingResolution) {
         val pending = state.pendingResolution ?: return@LaunchedEffect
         viewModel.consumePendingResolution()
-        authLauncher.launch(IntentSenderRequest.Builder(pending).build())
+        runCatching {
+            authLauncher.launch(IntentSenderRequest.Builder(pending).build())
+        }.onFailure { err ->
+            viewModel.onLaunchFailed(err.message)
+        }
     }
 
     if (showAddDialog) {
@@ -100,11 +113,15 @@ fun ChannelsScreen(
             onDismissRequest = { showAddDialog = false },
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            title = { Text(stringResource(R.string.action_add_channel), fontWeight = FontWeight.Bold) },
+            title = { Text("Connect YouTube Channel", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Sign in and pick any Google account or Brand Account channel in Google's consent screen. No channel limit.",
+                        text = if (state.isBrowserPkceConfigured) {
+                            "Opens Google's official sign-in & Brand Account channel picker in Chrome — just like VidIQ. Both access & refresh tokens are encrypted locally via Android Keystore."
+                        } else {
+                            "To enable VidIQ-style direct browser connect (with Brand Account picker + refresh tokens), add your Android OAuth Client ID (ANDROID_OAUTH_CLIENT_ID) to local.properties / GitHub Secrets and check 'Enable custom URI scheme' in Google Cloud Console."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -117,6 +134,16 @@ fun ChannelsScreen(
                         colors = StudioTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (state.isBrowserPkceConfigured) {
+                        TextButton(
+                            onClick = {
+                                showAddDialog = false
+                                viewModel.startAddChannel(activity = activity, accountEmailHint = emailHintInput)
+                            }
+                        ) {
+                            Text("Use Play Services fallback instead", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                 }
             },
             dismissButton = {
@@ -125,9 +152,13 @@ fun ChannelsScreen(
             confirmButton = {
                 Button(onClick = {
                     showAddDialog = false
-                    viewModel.startAddChannel(emailHintInput)
+                    if (state.isBrowserPkceConfigured) {
+                        viewModel.connectWithBrowser(activity = activity, loginHintEmail = emailHintInput)
+                    } else {
+                        viewModel.startAddChannel(activity = activity, accountEmailHint = emailHintInput)
+                    }
                 }) {
-                    Text("Continue")
+                    Text(if (state.isBrowserPkceConfigured) "Connect via Google" else "Try Play Services")
                 }
             }
         )
@@ -142,7 +173,25 @@ fun ChannelsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("1. Enable YouTube Data API v3 in Google Cloud Console.", style = MaterialTheme.typography.bodySmall)
-                    Text("2. Create an Android OAuth Client ID with package com.ytmultiuploader.app and your signing keystore SHA-1.", style = MaterialTheme.typography.bodySmall)
+                    Text("2. Create an Android OAuth Client ID with package com.ytmultiuploader.app and this exact SHA-1:", style = MaterialTheme.typography.bodySmall)
+                    if (state.installedSha1.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = StudioTheme.tokens.inputSurface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text(state.installedSha1, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("SHA-1", state.installedSha1))
+                                    Toast.makeText(context, "SHA-1 copied!", Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text("Copy SHA-1")
+                                }
+                            }
+                        }
+                    }
                     Text("3. Request scopes: youtube.upload & youtube.force-ssl.", style = MaterialTheme.typography.bodySmall)
                     Text("4. Testing mode tokens expire every 7 days (max 100 test users). Publish app for long-lived personal access.", style = MaterialTheme.typography.bodySmall)
                     Text("5. Never embed client secrets in APK. Back up your release keystore in Google Drive/Email.", style = MaterialTheme.typography.bodySmall)
@@ -363,7 +412,13 @@ fun ChannelsScreen(
                             Text(if (isDefault) "Default" else "Set Default", style = MaterialTheme.typography.labelSmall)
                         }
                         OutlinedButton(
-                            onClick = { viewModel.startAddChannel(ch.googleAccountEmail) },
+                            onClick = {
+                                if (state.isBrowserPkceConfigured) {
+                                    viewModel.connectWithBrowser(activity = activity, loginHintEmail = ch.googleAccountEmail)
+                                } else {
+                                    viewModel.startAddChannel(activity = activity, accountEmailHint = ch.googleAccountEmail)
+                                }
+                            },
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, StudioTheme.tokens.cardBorderStrong),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -393,4 +448,10 @@ private fun formatCompactCount(count: Long): String = when {
     count >= 1_000_000L -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
     count >= 1_000L -> String.format(Locale.US, "%.1fK", count / 1_000.0)
     else -> count.toString()
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

@@ -71,6 +71,9 @@ enum class ProcessingStatus {
 @Keep
 @Serializable
 enum class AuthMode {
+    /** VidIQ-style Chrome Custom Tab OAuth 2.0 + PKCE (Android Client ID, zero secrets, real refresh_token + Brand Accounts). */
+    BROWSER_PKCE,
+
     /** Pure Android OAuth Client ID via GIS AuthorizationClient (zero backend, zero secrets). */
     GIS_DIRECT,
 

@@ -1,5 +1,6 @@
 package com.ytmultiuploader.app.data.remote.api
 
+import com.ytmultiuploader.app.data.remote.dto.GoogleOAuthTokenResponseDto
 import com.ytmultiuploader.app.data.remote.dto.TokenExchangeRequestDto
 import com.ytmultiuploader.app.data.remote.dto.TokenProxyResponseDto
 import com.ytmultiuploader.app.data.remote.dto.TokenRefreshRequestDto
@@ -22,6 +23,24 @@ interface OAuthTokenApi {
         @Url fullUrl: String,
         @Body body: TokenExchangeRequestDto
     ): Response<TokenProxyResponseDto>
+
+    @FormUrlEncoded
+    @POST("https://oauth2.googleapis.com/token")
+    suspend fun exchangePkceAuthCode(
+        @Field("grant_type") grantType: String = "authorization_code",
+        @Field("client_id") clientId: String,
+        @Field("code") code: String,
+        @Field("code_verifier") codeVerifier: String,
+        @Field("redirect_uri") redirectUri: String
+    ): Response<GoogleOAuthTokenResponseDto>
+
+    @FormUrlEncoded
+    @POST("https://oauth2.googleapis.com/token")
+    suspend fun refreshPkceToken(
+        @Field("grant_type") grantType: String = "refresh_token",
+        @Field("client_id") clientId: String,
+        @Field("refresh_token") refreshToken: String
+    ): Response<GoogleOAuthTokenResponseDto>
 
     @POST
     suspend fun refreshTokenViaProxy(

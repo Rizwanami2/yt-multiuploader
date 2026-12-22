@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.ytmultiuploader.app.data.local.prefs.AppPreferences
+import com.ytmultiuploader.app.data.repository.AuthManager
 import com.ytmultiuploader.app.data.update.AppUpdateManager
 import com.ytmultiuploader.app.data.update.AppUpdateState
 import com.ytmultiuploader.app.domain.model.DarkThemeMode
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var appUpdateManager: AppUpdateManager
+    @Inject lateinit var authManager: AuthManager
 
     private var pendingSharePayload by mutableStateOf<SharePayload?>(null)
 
@@ -62,7 +64,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestPostNotificationsIfNeeded()
-        handleIncomingShareIntent(intent)
+        handleIncomingIntent(intent)
         lifecycleScope.launch { appUpdateManager.checkIfDue() }
 
         setContent {
@@ -193,6 +195,17 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val data = intent.data
+        if (intent.action == Intent.ACTION_VIEW && authManager.isOAuthRedirect(data)) {
+            val redirectUri = data ?: return
+            lifecycleScope.launch { authManager.handleBrowserRedirect(redirectUri) }
+            return
+        }
         handleIncomingShareIntent(intent)
     }
 

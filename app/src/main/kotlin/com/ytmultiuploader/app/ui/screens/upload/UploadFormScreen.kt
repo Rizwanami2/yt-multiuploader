@@ -248,26 +248,6 @@ fun UploadFormScreen(
         )
     }
 
-    state.duplicateWarning?.let { dup ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissDuplicateWarning,
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            title = { Text("Possible Duplicate Video", fontWeight = FontWeight.Bold) },
-            text = {
-                Text("Fast partial hash matched \"${dup.title}\" in ${dup.source}. Queue anyway?")
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissDuplicateWarning) { Text(stringResource(R.string.action_cancel)) }
-            },
-            confirmButton = {
-                Button(onClick = { viewModel.attemptQueueUpload(ignoreDuplicate = true) }) {
-                    Text(stringResource(R.string.action_upload_anyway))
-                }
-            }
-        )
-    }
-
     state.mobileDataWarning?.let { preflight ->
         AlertDialog(
             onDismissRequest = viewModel::dismissMobileDataWarning,
@@ -285,7 +265,7 @@ fun UploadFormScreen(
                 TextButton(onClick = viewModel::dismissMobileDataWarning) { Text(stringResource(R.string.action_cancel)) }
             },
             confirmButton = {
-                Button(onClick = { viewModel.attemptQueueUpload(ignoreDuplicate = true, overrideMobileData = true) }) {
+                Button(onClick = { viewModel.attemptQueueUpload(overrideMobileData = true) }) {
                     Text(stringResource(R.string.action_use_mobile_data))
                 }
             }

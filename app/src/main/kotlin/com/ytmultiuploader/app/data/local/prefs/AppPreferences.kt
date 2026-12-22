@@ -24,7 +24,7 @@ data class UserSettings(
     val defaultChannelId: String? = null,
     val defaultPrivacy: PrivacyStatus = PrivacyStatus.PRIVATE,
     val wifiOnlyDefault: Boolean = true,
-    val chunkSizeMb: Int = 8,
+    val chunkSizeMb: Int = 16,
     val darkThemeMode: DarkThemeMode = DarkThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val dailyQuotaLimit: Int = 10_000,
@@ -79,7 +79,7 @@ class AppPreferences @Inject constructor(
             defaultChannelId = prefs[Keys.DEFAULT_CHANNEL_ID],
             defaultPrivacy = PrivacyStatus.fromApi(prefs[Keys.DEFAULT_PRIVACY] ?: PrivacyStatus.PRIVATE.apiValue),
             wifiOnlyDefault = prefs[Keys.WIFI_ONLY_DEFAULT] ?: true,
-            chunkSizeMb = (prefs[Keys.CHUNK_SIZE_MB] ?: 8).coerceIn(1, 32),
+            chunkSizeMb = (prefs[Keys.CHUNK_SIZE_MB] ?: 16).coerceIn(4, 32),
             darkThemeMode = runCatching {
                 DarkThemeMode.valueOf(prefs[Keys.DARK_THEME_MODE] ?: DarkThemeMode.SYSTEM.name)
             }.getOrDefault(DarkThemeMode.SYSTEM),

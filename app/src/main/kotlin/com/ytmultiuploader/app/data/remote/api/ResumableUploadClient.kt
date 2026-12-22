@@ -150,7 +150,7 @@ class ResumableUploadClient @Inject constructor(
             override fun contentLength(): Long = chunkLength.toLong()
             override fun writeTo(sink: BufferedSink) {
                 var offset = 0
-                val step = 64 * 1024
+                val step = 256 * 1024
                 while (offset < chunkLength) {
                     val toWrite = minOf(step, chunkLength - offset)
                     sink.write(chunkBytes, offset, toWrite)

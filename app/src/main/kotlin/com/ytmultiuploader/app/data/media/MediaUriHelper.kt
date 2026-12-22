@@ -159,7 +159,7 @@ class MediaUriHelper @Inject constructor(
         val destFile = File(dir, "shared_${UUID.randomUUID()}.$ext")
         context.contentResolver.openInputStream(uri)?.use { input ->
             destFile.outputStream().use { output ->
-                input.copyTo(output, bufferSize = 256 * 1024)
+                input.copyTo(output, bufferSize = 512 * 1024)
             }
         } ?: error("Unable to open shared video stream.")
         Uri.fromFile(destFile) to true

@@ -190,6 +190,6 @@ data class UploadQueueEntity(
 
     companion object {
         const val CHUNK_UNIT_BYTES = 256 * 1024 // 256 KB mandatory YouTube multiple
-        const val DEFAULT_CHUNK_SIZE_BYTES = 8 * 1024 * 1024 // 8 MB optimal default
+        const val DEFAULT_CHUNK_SIZE_BYTES = 16 * 1024 * 1024 // 16 MB fast default (halves HTTP round-trips)
     }
 }

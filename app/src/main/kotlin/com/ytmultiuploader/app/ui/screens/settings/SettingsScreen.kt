@@ -423,9 +423,9 @@ fun SettingsScreen(
                 }
                 Slider(
                     value = state.settings.chunkSizeMb.toFloat(),
-                    onValueChange = { viewModel.setChunkSizeMb(it.toInt()) },
-                    valueRange = 4f..16f,
-                    steps = 11
+                    onValueChange = { viewModel.setChunkSizeMb(((it.toInt() + 2) / 4) * 4) },
+                    valueRange = 4f..32f,
+                    steps = 6
                 )
             }
         }

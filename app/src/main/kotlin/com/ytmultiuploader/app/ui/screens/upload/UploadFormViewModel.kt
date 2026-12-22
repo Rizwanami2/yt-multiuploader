@@ -11,11 +11,9 @@ import com.ytmultiuploader.app.data.local.db.entity.TemplateEntity
 import com.ytmultiuploader.app.data.local.db.entity.UploadQueueEntity
 import com.ytmultiuploader.app.data.local.prefs.AppPreferences
 import com.ytmultiuploader.app.data.media.MediaUriHelper
-import com.ytmultiuploader.app.data.media.PartialFileHasher
 import com.ytmultiuploader.app.data.media.ThumbnailProcessor
 import com.ytmultiuploader.app.data.media.VideoFileMetadata
 import com.ytmultiuploader.app.data.repository.ChannelRepository
-import com.ytmultiuploader.app.data.repository.DuplicateMatch
 import com.ytmultiuploader.app.data.repository.MetadataRepository
 import com.ytmultiuploader.app.data.repository.QuotaRepository
 import com.ytmultiuploader.app.data.repository.UploadRepository
@@ -77,7 +75,6 @@ data class UploadFormUiState(
     val activeDraftId: Long? = null,
     val quota: QuotaSnapshot = QuotaSnapshot("", 0, 10_000, 0),
     val validation: MetadataValidationResult = MetadataValidationResult(),
-    val duplicateWarning: DuplicateMatch? = null,
     val mobileDataWarning: PreflightReport? = null,
     val isBusy: Boolean = false,
     val statusMessage: String? = null,
@@ -99,7 +96,6 @@ class UploadFormViewModel @Inject constructor(
     private val quotaRepository: QuotaRepository,
     private val mediaUriHelper: MediaUriHelper,
     private val thumbnailProcessor: ThumbnailProcessor,
-    private val partialFileHasher: PartialFileHasher,
     private val preflightCheck: PreflightCheckUseCase,
     val estimator: EstimateUploadTimeUseCase,
     private val uploadScheduler: UploadScheduler,
@@ -217,10 +213,7 @@ class UploadFormViewModel @Inject constructor(
             for (uri in uris) {
                 mediaUriHelper.takePersistableReadPermission(uri)
                 val meta = mediaUriHelper.inspectVideo(uri, isCopiedTempFile = false)
-                val hash = runCatching {
-                    partialFileHasher.computeHash(meta.uriString, meta.fileName, meta.sizeBytes)
-                }.getOrDefault("")
-                added += SelectedVideo(meta, hash)
+                added += SelectedVideo(meta, partialHash = "")
             }
             _state.update { cur ->
                 val combined = (cur.selectedVideos + added).distinctBy { it.meta.uriString }
@@ -246,10 +239,7 @@ class UploadFormViewModel @Inject constructor(
                 runCatching {
                     val (safeUri, isCopied) = mediaUriHelper.persistSharedVideoUri(Uri.parse(uriStr))
                     val meta = mediaUriHelper.inspectVideo(safeUri, isCopiedTempFile = isCopied)
-                    val hash = runCatching {
-                        partialFileHasher.computeHash(meta.uriString, meta.fileName, meta.sizeBytes)
-                    }.getOrDefault("")
-                    imported += SelectedVideo(meta, hash)
+                    imported += SelectedVideo(meta, partialHash = "")
                 }
             }
             _state.update { cur ->
@@ -453,8 +443,7 @@ class UploadFormViewModel @Inject constructor(
                 runCatching {
                     val uri = Uri.parse(draft.videoUri)
                     val meta = mediaUriHelper.inspectVideo(uri, isCopiedTempFile = uri.scheme == "file")
-                    val hash = partialFileHasher.computeHash(meta.uriString, meta.fileName, meta.sizeBytes)
-                    _state.update { it.copy(selectedVideos = listOf(SelectedVideo(meta, hash))) }
+                    _state.update { it.copy(selectedVideos = listOf(SelectedVideo(meta, partialHash = ""))) }
                 }
             }
             revalidate()
@@ -518,7 +507,7 @@ class UploadFormViewModel @Inject constructor(
         revalidate()
     }
 
-    fun attemptQueueUpload(ignoreDuplicate: Boolean = false, overrideMobileData: Boolean = false) {
+    fun attemptQueueUpload(overrideMobileData: Boolean = false) {
         viewModelScope.launch {
             val s = _state.value
             val channelId = s.selectedChannelId
@@ -539,17 +528,6 @@ class UploadFormViewModel @Inject constructor(
                 val firstErr = valResult.titleError ?: valResult.descriptionError ?: valResult.tagsError ?: valResult.scheduleError
                 _state.update { it.copy(statusMessage = firstErr, isError = true) }
                 return@launch
-            }
-
-            // Duplicate partial-hash check
-            if (!ignoreDuplicate) {
-                for (sv in s.selectedVideos) {
-                    val dup = uploadRepository.findDuplicateByHash(sv.partialHash)
-                    if (dup != null) {
-                        _state.update { it.copy(duplicateWarning = dup) }
-                        return@launch
-                    }
-                }
             }
 
             // Network / Wi-Fi preflight warning with ETA
@@ -624,7 +602,6 @@ class UploadFormViewModel @Inject constructor(
                     captionUri = null,
                     publishAtIsoUtc = null,
                     activeDraftId = null,
-                    duplicateWarning = null,
                     mobileDataWarning = null,
                     isError = false,
                     statusMessage = "Queued $queuedCount upload(s)!",
@@ -634,7 +611,6 @@ class UploadFormViewModel @Inject constructor(
         }
     }
 
-    fun dismissDuplicateWarning() = _state.update { it.copy(duplicateWarning = null) }
     fun dismissMobileDataWarning() = _state.update { it.copy(mobileDataWarning = null) }
     fun clearMessage() = _state.update { it.copy(statusMessage = null) }
 }
